@@ -79,7 +79,7 @@ The [Releases](https://github.com/unpins/quickjs-ng/releases) page has standalon
   there is no `CONFIG_CC`/`CONFIG_PREFIX` path to neutralize.
 - **No VFS / embedded data needed.** quickjs-ng's standard library is C. `import`
   of external *JS* modules still works from the filesystem; loading external
-  *native* (`.so`) modules does not, as expected for one static binary.
+  *native* (`.so`) modules does not, as expected for one self-contained binary.
 - **Static linking, per target.** Linux/macOS link fully static (musl) /
   libSystem-only; on Windows `-static` folds libc, libwinpthread and libgcc in,
   so the `.exe` imports only system DLLs.
