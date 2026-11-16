@@ -44,7 +44,7 @@
       retarget = drv: drv.overrideAttrs (old: {
         version = "0.18.0";
         src = ngSrc "v0.18.0" "15ixvm2cr22r9qqd818i0rxnc1wqmqn8hxcfdxgyjdly7gcw25a1";
-        patches = (old.patches or [ ]) ++ [ ./patches/exec-close-range.patch ];
+        patches = (old.patches or [ ]) ++ [ ./patches/exec-close-fds.patch ];
         # 0.18.0 installs qjs.1/qjsc.1; with no `man` output they would follow
         # `bin`, and the man embed reads `out`.
         outputMan = "out";

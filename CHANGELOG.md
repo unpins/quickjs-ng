@@ -12,7 +12,8 @@
 
 ### Fixed
 
-- `os.exec` took 2–3 s per call on Linux systems with a high open-file limit.
+- `os.exec` took seconds per call on Linux and macOS systems with a high
+  open-file limit.
 
 ## [0.15.1-1] - 2026-09-26
 

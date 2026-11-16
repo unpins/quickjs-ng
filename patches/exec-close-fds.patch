@@ -1,0 +1,75 @@
+os.exec closes inherited descriptors in the child with closefrom(), found
+through dlsym(). A static binary has no dynamic symbol table, so dlsym returns
+NULL, and neither musl nor macOS has closefrom: every exec falls back to a
+close() per descriptor up to sysconf(_SC_OPEN_MAX). That limit is 524288 on
+Debian and 1048576 under the macOS nix-daemon, so each exec spends seconds in
+the child before execve, and the in-tree test_std.js fails (the 100 ms timer
+of test_poll_handler_order expires during test_os_exec). Close only what is
+open: close_range(2) on Linux (5.9+; ENOSYS on older kernels falls through),
+proc_pidinfo(PROC_PIDLISTFDS) on macOS. The existing paths stay as fallback.
+
+--- a/quickjs-libc.c
++++ b/quickjs-libc.c
+@@ -65,6 +65,9 @@
+ #include <sys/wait.h>
+ #include <grp.h>
+ #endif
++#if defined(__linux__)
++#include <sys/syscall.h>
++#endif
+ 
+ #if defined(__COSMOPOLITAN__)
+ #include <cosmo.h>
+@@ -74,6 +77,9 @@
+ typedef sig_t sighandler_t;
+ #include <crt_externs.h>
+ #include <TargetConditionals.h>
++#if TARGET_OS_OSX
++#include <libproc.h>
++#endif
+ #define environ (*_NSGetEnviron())
+ #endif
+ 
+@@ -3582,6 +3588,32 @@
+ 
+ static void (*js_os_exec_closefrom)(int);
+ 
++/* Close every descriptor >= 3 without walking up to _SC_OPEN_MAX. */
++static bool js_os_exec_close_fds(void)
++{
++#if defined(__linux__) && defined(SYS_close_range)
++    return syscall(SYS_close_range, 3, ~0U, 0) == 0;
++#elif defined(__APPLE__) && TARGET_OS_OSX
++    struct proc_fdinfo fds[64];
++    for (;;) {
++        int k, n = proc_pidinfo(getpid(), PROC_PIDLISTFDS, 0, fds, sizeof(fds));
++        bool more = false;
++        if (n <= 0)
++            return false;
++        for (k = 0; k < n / (int)PROC_PIDLISTFD_SIZE; k++) {
++            if (fds[k].proc_fd >= 3) {
++                close(fds[k].proc_fd);
++                more = true;
++            }
++        }
++        if (!more)
++            return true;
++    }
++#else
++    return false;
++#endif
++}
++
+ #if !defined(EMSCRIPTEN) && !defined(__wasi__)
+ 
+ static js_once_t js_os_exec_once = JS_ONCE_INIT;
+@@ -3769,7 +3801,8 @@
+             }
+         }
+ 
+-        if (js_os_exec_closefrom) {
++        if (js_os_exec_close_fds()) {
++        } else if (js_os_exec_closefrom) {
+             js_os_exec_closefrom(3);
+         } else {
+             int fd_max = sysconf(_SC_OPEN_MAX);

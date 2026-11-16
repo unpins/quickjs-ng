@@ -84,10 +84,10 @@ The [Releases](https://github.com/unpins/quickjs-ng/releases) page has standalon
   atomics, is linked into the `.exe`. The `os` module has no `exec`, `waitpid`,
   `pipe`, `kill`, `dup`, `dup2`, `getpid`, `lstat`, `symlink`, `readlink`,
   `mkdtemp`, `mkstemp` or `cputime` there: upstream builds them for Unix only.
-- **`os.exec` closes inherited descriptors with `close_range`** on Linux.
-  Upstream looks up `closefrom` at run time, which this build cannot do, and
-  falls back to one `close` per possible descriptor: 2–3 s per call where the
-  descriptor limit is 524288.
-- **Tests.** The in-tree suite (`tests/*.js` and the C API test) runs in the
-  native Linux and macOS builds. The ECMAScript `test262` conformance corpus is
+- **`os.exec` closes only the descriptors that are open** (`close_range` on
+  Linux, the process's descriptor list on macOS). Upstream looks up `closefrom`
+  at run time, which this build cannot do, and falls back to one `close` per
+  possible descriptor: seconds per call where the limit is 524288 or more.
+- **Tests.** The in-tree suite (`tests/*.js` and the C API test) runs in every
+  build that can run its own output. The ECMAScript `test262` conformance corpus is
   a separate checkout and is not run.
