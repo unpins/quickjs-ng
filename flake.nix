@@ -22,8 +22,7 @@
   #
   # quickjs-ng is the community-maintained fork of Fabrice Bellard's QuickJS
   # (https://github.com/quickjs-ng/quickjs). nixpkgs pins v0.14.0; we take the
-  # current upstream tag v0.15.1 straight from git so we ship the newest engine
-  # (both this and Bellard's `quickjs` were last tagged 2026-06-04).
+  # upstream tag v0.18.0 so we ship the newest engine.
   #
   # Compared to Bellard's `quickjs`, quickjs-ng is friendlier for a single
   # static binary: the REPL *and* the standalone-loader bytecode ship
@@ -35,30 +34,28 @@
     let
       ulib = unpins-lib.lib;
 
-      # quickjs-ng upstream tag v0.15.1 (newer than nixpkgs' v0.14.0). Tag
-      # tarballs are content-stable, so a plain fetchTarball is reproducible.
+      # Tag tarballs are content-stable, so a plain fetchTarball is reproducible.
       ngSrc = tag: hash: builtins.fetchTarball {
         url = "https://github.com/quickjs-ng/quickjs/archive/refs/tags/${tag}.tar.gz";
         sha256 = hash;
       };
 
-      # Repoint quickjs-ng at the v0.15.1 tag; the stock CMake build is kept.
-      retarget = drv: drv.overrideAttrs (_old: {
-        version = "0.15.1";
-        src = ngSrc "v0.15.1" "10llzyjmlmm85jc6g4wjnigsqj2mjvk4fxvg1jzfwf3bs0b897bp";
+      # Repoint quickjs-ng at the v0.18.0 tag; the stock CMake build is kept.
+      retarget = drv: drv.overrideAttrs (old: {
+        version = "0.18.0";
+        src = ngSrc "v0.18.0" "15ixvm2cr22r9qqd818i0rxnc1wqmqn8hxcfdxgyjdly7gcw25a1";
+        patches = (old.patches or [ ]) ++ [ ./patches/exec-close-range.patch ];
+        # 0.18.0 installs qjs.1/qjsc.1; with no `man` output they would follow
+        # `bin`, and the man embed reads `out`.
+        outputMan = "out";
       });
     in
     ulib.mkStandaloneFlake {
       inherit self;
       name = "quickjs-ng";
       pkgsAttr = "quickjs-ng";
-      # quickjs-ng ships no man pages (docs are texi → info/html only), so there
-      # is nothing to embed; disabling embedMan also avoids the windows
-      # man-graft referencing the stock nixpkgs build.
-      embedMan = false;
-      # qjs has no `--version` flag (its banner only prints via `-h`, which
-      # exits 1), so smoke by evaluating a computed marker — proves the
-      # interpreter actually runs JS and exits 0.
+      # A computed marker proves the interpreter runs JS, which a version
+      # string does not.
       smoke = [ "--unpin-program=qjs" "-e" "console.log('quickjs-ng ' + 6 * 7)" ];
       smokePattern = "quickjs-ng 42";
 
@@ -70,12 +67,22 @@
       multicall = {
         windows = true;
         programs = [
-          # quickjs installs no man pages at all.
-          { name = "qjs"; noMan = true; }
-          { name = "qjsc"; noMan = true; }
+          { name = "qjs"; }
+          { name = "qjsc"; }
         ];
       };
-      build = pkgs: retarget pkgs.pkgsStatic.quickjs-ng;
+      # The in-tree suite (tests/*.js via run-test262, plus the C API test).
+      # run-test262 exits 0 on failures in local mode, so read its summary.
+      build = pkgs: (retarget pkgs.pkgsStatic.quickjs-ng).overrideAttrs (_o: {
+        doCheck = pkgs.stdenv.buildPlatform.canExecute pkgs.stdenv.hostPlatform;
+        checkPhase = ''
+          runHook preCheck
+          ./api-test
+          (cd .. && "$OLDPWD/run-test262" -c tests.conf) 2>&1 | tee run-test262.log
+          grep -q '^Result: 0/' run-test262.log
+          runHook postCheck
+        '';
+      });
       windowsBuild = pkgs:
         let cross = ulib.mingwStaticCross pkgs; in
         # quickjs-ng includes <pthread.h> and links -lpthread (worker threads,
