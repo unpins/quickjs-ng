@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+### Changed
+
+- quickjs-ng 0.18.0.
+
+### Added
+
+- The `qjs` and `qjsc` man pages, new upstream in 0.18.0.
+
+### Fixed
+
+- `os.exec` took 2–3 s per call on Linux systems with a high open-file limit.
+
 ## [0.15.1-1] - 2026-09-26
 
 Initial release — `quickjs-ng` 0.15.1 as a single self-contained binary, built

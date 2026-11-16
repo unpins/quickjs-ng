@@ -60,11 +60,11 @@ The [Releases](https://github.com/unpins/quickjs-ng/releases) page has standalon
 ## Build notes
 
 - **Upstream source, not nixpkgs.** We build from the quickjs-ng upstream tag
-  `v0.15.1`. nixpkgs pins the older `v0.14.0`; tracking upstream ships the
+  `v0.18.0`. nixpkgs pins the older `v0.14.0`; tracking upstream ships the
   newest engine.
 - **Single multicall binary.** `qjs` (interpreter) and `qjsc` (bytecode
   compiler) are folded into one binary at `$out/bin/quickjs-ng`, with `qjs` and
-  `qjsc` as `argv[0]`-dispatch aliases. The binary is named after the package
+  `qjsc` as aliases. The binary is named after the package
   (the catalog convention / CI portability gate), and is not a program of its
   own, so a bare `quickjs-ng` lists the two and exits 1;
   `quickjs-ng --unpin-program=qjsc …` reaches the compiler.
@@ -80,10 +80,14 @@ The [Releases](https://github.com/unpins/quickjs-ng/releases) page has standalon
 - **No VFS / embedded data needed.** quickjs-ng's standard library is C. `import`
   of external *JS* modules still works from the filesystem; loading external
   *native* (`.so`) modules does not, as expected for one self-contained binary.
-- **Static linking, per target.** Linux/macOS link fully static (musl) /
-  libSystem-only; on Windows `-static` folds libc, libwinpthread and libgcc in,
-  so the `.exe` imports only system DLLs.
-- **Tests.** quickjs-ng's suite is the ECMAScript `test262` conformance corpus —
-  a large external data set run by a separate harness, not a quick in-tree `make
-  check` — so it isn't wired into the build. The release smoke test evaluates a
-  computed expression to confirm the interpreter runs JS.
+- **Windows** (mingw): winpthreads, which quickjs-ng needs for workers and
+  atomics, is linked into the `.exe`. The `os` module has no `exec`, `waitpid`,
+  `pipe`, `kill`, `dup`, `dup2`, `getpid`, `lstat`, `symlink`, `readlink`,
+  `mkdtemp`, `mkstemp` or `cputime` there: upstream builds them for Unix only.
+- **`os.exec` closes inherited descriptors with `close_range`** on Linux.
+  Upstream looks up `closefrom` at run time, which this build cannot do, and
+  falls back to one `close` per possible descriptor: 2–3 s per call where the
+  descriptor limit is 524288.
+- **Tests.** The in-tree suite (`tests/*.js` and the C API test) runs in the
+  native Linux and macOS builds. The ECMAScript `test262` conformance corpus is
+  a separate checkout and is not run.
