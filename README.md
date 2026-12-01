@@ -80,8 +80,7 @@ The [Releases](https://github.com/unpins/quickjs-ng/releases) page has standalon
 - **No VFS / embedded data needed.** quickjs-ng's standard library is C. `import`
   of external *JS* modules still works from the filesystem; loading external
   *native* (`.so`) modules does not, as expected for one self-contained binary.
-- **Windows** (mingw): winpthreads, which quickjs-ng needs for workers and
-  atomics, is linked into the `.exe`. The `os` module has no `exec`, `waitpid`,
+- **Windows:** the `os` module has no `exec`, `waitpid`,
   `pipe`, `kill`, `dup`, `dup2`, `getpid`, `lstat`, `symlink`, `readlink`,
   `mkdtemp`, `mkstemp` or `cputime` there: upstream builds them for Unix only.
 - **`os.exec` closes only the descriptors that are open** (`close_range` on
